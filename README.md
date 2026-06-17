@@ -39,7 +39,7 @@ API REST para autorização de transações com cartão de benefícios, constru�
 
 - Docker e Docker Compose instalados
 - JDK 25
-- Maven 3.9+
+- Maven 3.9+ (ou use o Maven Wrapper incluído)
 
 ### 1. Suba o banco de dados
 
@@ -50,7 +50,14 @@ docker compose up -d
 ### 2. Execute a aplicação
 
 ```bash
-./mvnw spring-boot:run
+# Com Maven Wrapper (Linux/Mac — conceda permissão na primeira vez)
+chmod +x mvnw && ./mvnw spring-boot:run
+
+# Com Maven Wrapper (Windows)
+mvnw.cmd spring-boot:run
+
+# Com Maven instalado
+mvn spring-boot:run
 ```
 
 A aplicação estará disponível em `http://localhost:8080`.
@@ -74,8 +81,14 @@ A aplicação estará disponível em `http://localhost:8080`.
 ## Como rodar os testes
 
 ```bash
-# Todos os testes (requer Docker para Testcontainers)
+# Com Maven Wrapper (Linux/Mac)
 ./mvnw test
+
+# Com Maven Wrapper (Windows)
+mvnw.cmd test
+
+# Com Maven instalado
+mvn test
 ```
 
 ---

@@ -1,10 +1,7 @@
 package com.vrbenefits.authorizer.domain.card;
 
-import lombok.Getter;
-
 import java.util.Objects;
 
-@Getter
 public class Card {
 
     private final CardNumber cardNumber;
@@ -32,5 +29,17 @@ public class Card {
         }
         this.balance = this.balance.subtract(transactionAmount);
         return AuthorizationResult.success();
+    }
+
+    public CardNumber getCardNumber() {
+        return cardNumber;
+    }
+
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
+    public Money getBalance() {
+        return balance;
     }
 }
