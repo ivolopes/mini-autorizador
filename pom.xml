@@ -18,7 +18,7 @@
     <description>Mini Autorizador VR Benefícios</description>
 
     <properties>
-        <java.version>17</java.version>
+        <java.version>25</java.version>
         <testcontainers.version>1.20.4</testcontainers.version>
         <bucket4j.version>8.10.1</bucket4j.version>
     </properties>
