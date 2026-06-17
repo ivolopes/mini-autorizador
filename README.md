@@ -28,6 +28,7 @@ API REST para autorização de transações com cartão de benefícios, constru�
 - Flyway (migrations)
 - BCrypt com custo 12 + pepper configurável (hash de senhas)
 - Bucket4j (rate limiting)
+- Spring Retry (retry com backoff exponencial em conflitos de concorrência)
 - Testcontainers (testes de integração)
 - JUnit 5 + Mockito
 
@@ -290,11 +291,22 @@ A entidade `CardJpaEntity` possui campo `version` mapeado com `@Version`. Ao ten
 - O cenário de conflito (dois débitos simultâneos no mesmo cartão) é incomum — penalizar todos com pessimistic lock seria desproporcional.
 - Funciona especialmente bem com virtual threads: threads suspensas enquanto aguardam o banco não consomem carrier threads.
 
+**Retry em conflitos de versão**
+
+Ao detectar um `ObjectOptimisticLockingFailureException`, o use case tenta novamente até **3 vezes** com backoff exponencial (50ms → 100ms). Cada tentativa abre uma nova transação e relê o saldo atualizado do banco. Se após todas as tentativas ainda houver conflito, a transação é negada com `SALDO_INSUFICIENTE` e registrada no histórico.
+
+| Tentativa | Delay antes da tentativa |
+|-----------|--------------------------|
+| 1ª (inicial) | — |
+| 2ª | 50 ms |
+| 3ª | 100 ms |
+| Esgotado | `SALDO_INSUFICIENTE` |
+
 **Fluxo garantido:**
 1. Thread A lê cartão com `version=0`, saldo=R$10
 2. Thread B lê cartão com `version=0`, saldo=R$10
 3. Thread A grava com `version=1` → sucesso
-4. Thread B tenta gravar com `version=0` → conflito → `SALDO_INSUFICIENTE`
+4. Thread B tenta gravar com `version=0` → conflito → **retry** → relê `version=1`, saldo=R$0 → `SALDO_INSUFICIENTE`
 
 ---
 

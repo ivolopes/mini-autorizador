@@ -2,6 +2,7 @@ package com.vrbenefits.authorizer.application;
 
 import com.vrbenefits.authorizer.application.commands.AuthorizeTransactionCommand;
 import com.vrbenefits.authorizer.application.exception.TransactionDeniedException;
+import com.vrbenefits.authorizer.application.exception.TransactionProcessingException;
 import com.vrbenefits.authorizer.domain.card.AuthorizationFailureReason;
 import com.vrbenefits.authorizer.domain.card.CardNumber;
 import com.vrbenefits.authorizer.domain.card.CardRepository;
@@ -12,8 +13,14 @@ import com.vrbenefits.authorizer.infrastructure.persistence.TransactionRepositor
 import com.vrbenefits.authorizer.infrastructure.persistence.TransactionStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.retry.annotation.Backoff;
+import org.springframework.retry.annotation.Recover;
+import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
 
 @Service
 public class AuthorizeTransactionUseCase {
@@ -32,6 +39,11 @@ public class AuthorizeTransactionUseCase {
         this.transactionRepository = transactionRepository;
     }
 
+    @Retryable(
+        retryFor = ObjectOptimisticLockingFailureException.class,
+        maxAttempts = 3,
+        backoff = @Backoff(delay = 50, multiplier = 2)
+    )
     @Transactional
     public void execute(AuthorizeTransactionCommand command) {
         var cardNumber = new CardNumber(command.cardNumber());
@@ -59,9 +71,26 @@ public class AuthorizeTransactionUseCase {
         log.info("Transaction approved for card {}: amount={} balanceAfter={}", command.cardNumber(), command.amount(), balanceAfter);
     }
 
+    @Recover
+    @Transactional
+    public void recover(ObjectOptimisticLockingFailureException ex, AuthorizeTransactionCommand command) {
+        log.warn("All retry attempts exhausted for card {} due to concurrent modification", command.cardNumber());
+
+        var cardOpt = cardRepository.findByCardNumber(new CardNumber(command.cardNumber()));
+        if (cardOpt.isPresent()) {
+            var currentBalance = cardOpt.get().getBalance().value();
+            if (currentBalance.compareTo(command.amount()) < 0) {
+                recordDenied(command, AuthorizationFailureReason.SALDO_INSUFICIENTE, currentBalance, currentBalance);
+                throw new TransactionDeniedException(AuthorizationFailureReason.SALDO_INSUFICIENTE);
+            }
+        }
+
+        throw new TransactionProcessingException();
+    }
+
     private void recordApproved(AuthorizeTransactionCommand command,
-                                 java.math.BigDecimal balanceBefore,
-                                 java.math.BigDecimal balanceAfter) {
+                                 BigDecimal balanceBefore,
+                                 BigDecimal balanceAfter) {
         transactionRepository.save(TransactionJpaEntity.builder()
                 .cardNumber(command.cardNumber())
                 .amount(command.amount())
