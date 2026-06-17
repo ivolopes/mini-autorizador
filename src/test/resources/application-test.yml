@@ -1,0 +1,12 @@
+spring:
+  jpa:
+    show-sql: false
+  flyway:
+    enabled: true
+logging:
+  level:
+    com.vrbenefits: DEBUG
+
+app:
+  security:
+    password-pepper: test-pepper-for-integration-tests
