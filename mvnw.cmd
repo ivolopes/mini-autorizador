@@ -19,27 +19,26 @@
 
 @REM Apache Maven Wrapper startup batch script, version 3.3.2
 
-@IF "%__MVNW_ARG0_NAME__%"=="" (SET "BASE_DIR=%~dp0") ELSE SET "BASE_DIR=%__MVNW_ARG0_NAME__%"
+@SETLOCAL
 
-@SET MAVEN_PROJECTBASEDIR=%BASE_DIR%
-@SET WRAPPER_JAR=%MAVEN_PROJECTBASEDIR%.mvn\wrapper\maven-wrapper.jar
-@SET WRAPPER_PROPERTIES=%MAVEN_PROJECTBASEDIR%.mvn\wrapper\maven-wrapper.properties
+@SET "MAVEN_PROJECTBASEDIR=%~dp0"
+@SET "WRAPPER_JAR=%MAVEN_PROJECTBASEDIR%.mvn\wrapper\maven-wrapper.jar"
+@SET "WRAPPER_PROPERTIES=%MAVEN_PROJECTBASEDIR%.mvn\wrapper\maven-wrapper.properties"
 
-@IF NOT EXIST "%JAVA_HOME%\bin\java.exe" (
-  @FOR /F "tokens=*" %%i IN ('where java 2^>NUL') DO SET "JAVA_CMD=%%i"
+@REM Resolve java executable
+@IF DEFINED JAVA_HOME (
+  @SET "JAVA_CMD=%JAVA_HOME%\bin\java.exe"
 ) ELSE (
-  SET "JAVA_CMD=%JAVA_HOME%\bin\java.exe"
+  @SET "JAVA_CMD=java"
 )
 
-@IF "%JAVA_CMD%"=="" (
-  @ECHO Error: JAVA_HOME is not set and java is not in PATH. 1>&2
-  @EXIT /B 1
-)
-
+@REM Download wrapper jar if missing
 @IF NOT EXIST "%WRAPPER_JAR%" (
-  @FOR /F "usebackq tokens=2 delims==" %%A IN (`findstr /i "wrapperUrl" "%WRAPPER_PROPERTIES%"`) DO SET "WRAPPER_URL=%%A"
-  @IF NOT "%WRAPPER_URL%"=="" (
-    @ECHO Downloading Maven Wrapper jar from %WRAPPER_URL%...
+  @FOR /F "usebackq tokens=1,* delims==" %%A IN ("%WRAPPER_PROPERTIES%") DO (
+    @IF "%%A"=="wrapperUrl" SET "WRAPPER_URL=%%B"
+  )
+  @IF DEFINED WRAPPER_URL (
+    @ECHO Downloading Maven Wrapper jar...
     @powershell -Command "Invoke-WebRequest -Uri '%WRAPPER_URL%' -OutFile '%WRAPPER_JAR%'" 2>NUL
   )
 )
@@ -49,3 +48,5 @@
   "-Dmaven.multiModuleProjectDirectory=%MAVEN_PROJECTBASEDIR%" ^
   org.apache.maven.wrapper.MavenWrapperMain ^
   %*
+
+@ENDLOCAL

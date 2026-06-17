@@ -5,20 +5,24 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.MySQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Testcontainers
 abstract class MySQLIntegrationTestBase {
 
-    @Container
-    static MySQLContainer<?> mysql = new MySQLContainer<>("mysql:5.7")
-            .withDatabaseName("miniautorizador")
-            .withUsername("root")
-            .withPassword("")
-            .withEnv("MYSQL_ALLOW_EMPTY_PASSWORD", "yes");
+    // Single container shared across all subclasses for the entire JVM lifetime.
+    // Not managed by @Testcontainers so it is never stopped between test classes,
+    // which allows Spring to reuse the same ApplicationContext.
+    static final MySQLContainer<?> mysql;
+
+    static {
+        mysql = new MySQLContainer<>("mysql:5.7")
+                .withDatabaseName("miniautorizador")
+                .withUsername("root")
+                .withPassword("")
+                .withEnv("MYSQL_ALLOW_EMPTY_PASSWORD", "yes");
+        mysql.start();
+    }
 
     @DynamicPropertySource
     static void configureProperties(DynamicPropertyRegistry registry) {

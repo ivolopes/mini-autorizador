@@ -9,6 +9,7 @@ import com.vrbenefits.authorizer.domain.card.CardRepository;
 import com.vrbenefits.authorizer.infrastructure.security.PasswordHasher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,7 +37,12 @@ public class CreateCardUseCase {
 
         var passwordHash = passwordHasher.hash(command.password());
         var card = new Card(cardNumber, passwordHash);
-        cardRepository.save(card);
+        try {
+            cardRepository.save(card);
+        } catch (DataIntegrityViolationException e) {
+            log.warn("Attempt to create duplicate card (concurrent): {}", command.cardNumber());
+            throw new CardAlreadyExistsException(command.cardNumber(), command.password());
+        }
 
         log.info("Card created successfully: {}", command.cardNumber());
         return new CreateCardResult(command.cardNumber(), command.password());

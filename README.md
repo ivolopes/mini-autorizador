@@ -38,7 +38,7 @@ API REST para autorização de transações com cartão de benefícios, constru�
 ### Pré-requisitos
 
 - Docker e Docker Compose instalados
-- JDK 25
+- JDK 21
 - Maven 3.9+ (ou use o Maven Wrapper incluído)
 
 ### 1. Suba o banco de dados
@@ -262,7 +262,7 @@ Esta propriedade do Spring Boot 3.2+ ativa automaticamente:
 
 BCrypt com custo 12 é **CPU-bound** por design — é lento intencionalmente para resistir a ataques de força bruta. Virtual threads não aceleram código CPU-bound; apenas melhoram a utilização de threads durante esperas de I/O. Mover BCrypt para um executor separado adicionaria complexidade sem ganho.
 
-Além disso, no **Java 25** (via [JEP 491](https://openjdk.org/jeps/491), entregue no JDK 24), blocos `synchronized` não mais "pinnam" virtual threads ao carrier thread. Isso significa que mesmo que `BCryptPasswordEncoder` use `synchronized` internamente (ex: `SecureRandom`), não há regressão de desempenho.
+Além disso, a partir do **JDK 24** ([JEP 491](https://openjdk.org/jeps/491)), blocos `synchronized` não mais "pinnam" virtual threads ao carrier thread. No JDK 21 (versão usada neste projeto), o pinning ainda pode ocorrer em código sincronizado, mas o impacto prático é mínimo aqui, pois o BCrypt é CPU-bound e não faz I/O dentro de blocos sincronizados.
 
 ### Tamanho do pool HikariCP com Virtual Threads
 
