@@ -54,7 +54,7 @@ class CardControllerIntegrationTest extends MySQLIntegrationTestBase {
 
         mockMvc.perform(get("/cartoes/3333444455556666"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.balance").value(500.00));
+                .andExpect(content().string("500.00"));
     }
 
     @Test

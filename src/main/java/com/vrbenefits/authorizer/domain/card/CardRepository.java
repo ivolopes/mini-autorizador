@@ -6,5 +6,5 @@ public interface CardRepository {
     Card save(Card card);
     Optional<Card> findByCardNumber(CardNumber cardNumber);
     boolean existsByCardNumber(CardNumber cardNumber);
-    Card saveAndFlush(Card card);
+    boolean deductBalance(CardNumber cardNumber, Money amount);
 }

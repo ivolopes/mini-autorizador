@@ -27,8 +27,7 @@ API REST para autorização de transações com cartão de benefícios, constru�
 - MySQL 5.7
 - Flyway (migrations)
 - BCrypt com custo 12 + pepper configurável (hash de senhas)
-- Bucket4j (rate limiting)
-- Spring Retry (retry com backoff exponencial em conflitos de concorrência)
+- Bucket4j (rate limiting configurável)
 - Testcontainers (testes de integração)
 - JUnit 5 + Mockito
 
@@ -67,6 +66,8 @@ A aplicação estará disponível em `http://localhost:8080`.
 | `DB_POOL_SIZE`     | `10`                                                | Tamanho do pool HikariCP                    |
 | `IDEMPOTENCY_TTL`  | `PT24H`                                             | TTL das chaves de idempotência (ISO 8601)   |
 | `PASSWORD_PEPPER`  | *(valor padrão inseguro — obrigatório em produção)* | Segredo concatenado à senha antes do BCrypt |
+| `RATE_LIMIT_ENABLED` | `true`                                            | Habilita/desabilita o rate limiting          |
+| `RATE_LIMIT_CAPACITY` | `100`                                            | Requisições permitidas por minuto por IP     |
 
 ---
 
@@ -108,8 +109,8 @@ curl -s http://localhost:8080/cartoes/6549873025634501
 ```
 
 **Sucesso (200):**
-```json
-{"balance": 500.00}
+```
+500.00
 ```
 
 **Cartão inexistente (404):** sem body.
@@ -208,7 +209,7 @@ curl -s -X POST http://localhost:8080/transacoes \
 
 **Por que banco de dados e não memória/Redis?**
 
-- Já temos PostgreSQL; nenhuma dependência extra.
+- Já temos MySQL; nenhuma dependência extra.
 - Sobrevive a restart da aplicação — sem perda de chaves ativas.
 - Funciona em multi-instância sem Redis (todas as instâncias enxergam o mesmo banco).
 - `expires_at` com índice garante buscas e limpeza eficientes.
@@ -217,7 +218,7 @@ curl -s -X POST http://localhost:8080/transacoes \
 
 ## Virtual Threads
 
-A aplicação usa **Java Virtual Threads** (Project Loom, GA desde JDK 21, aprimorado no JDK 25) para maximizar a concorrência em operações I/O-bound sem custo de threads de SO.
+A aplicação usa **Java Virtual Threads** (Project Loom, GA desde JDK 21) para maximizar a concorrência em operações I/O-bound sem custo de threads de SO.
 
 ### O que foi habilitado
 
@@ -281,32 +282,24 @@ Todos os valores monetários usam `BigDecimal` para evitar erros de ponto flutua
 
 ## Estratégia de concorrência
 
-**Optimistic Locking com `@Version`**
+**UPDATE atômico com verificação de saldo**
 
-A entidade `CardJpaEntity` possui campo `version` mapeado com `@Version`. Ao tentar persistir uma atualização de saldo, o Hibernate verifica que a versão no banco não mudou desde a leitura. Se mudou (outra transação ganhou a corrida), lança `ObjectOptimisticLockingFailureException`, capturada pelo `GlobalExceptionHandler`, que retorna `SALDO_INSUFICIENTE` com status 422.
+O débito de saldo é feito com uma única instrução SQL que combina decisão e escrita atomicamente:
 
-**Por que Optimistic Locking?**
+```sql
+UPDATE cards
+SET balance = balance - ?
+WHERE card_number = ? AND balance >= ?
+```
 
-- Menor contenção em cargas normais (sem locks de banco durante toda a transação).
-- O cenário de conflito (dois débitos simultâneos no mesmo cartão) é incomum — penalizar todos com pessimistic lock seria desproporcional.
-- Funciona especialmente bem com virtual threads: threads suspensas enquanto aguardam o banco não consomem carrier threads.
-
-**Retry em conflitos de versão**
-
-Ao detectar um `ObjectOptimisticLockingFailureException`, o use case tenta novamente até **3 vezes** com backoff exponencial (50ms → 100ms). Cada tentativa abre uma nova transação e relê o saldo atualizado do banco. Se após todas as tentativas ainda houver conflito, a transação é negada com `SALDO_INSUFICIENTE` e registrada no histórico.
-
-| Tentativa | Delay antes da tentativa |
-|-----------|--------------------------|
-| 1ª (inicial) | — |
-| 2ª | 50 ms |
-| 3ª | 100 ms |
-| Esgotado | `SALDO_INSUFICIENTE` |
+Se `0 rows` forem afetadas, o saldo era insuficiente — a transação é negada com `SALDO_INSUFICIENTE`. Essa abordagem elimina race conditions sem precisar de locks explícitos ou otimistic locking.
 
 **Fluxo garantido:**
-1. Thread A lê cartão com `version=0`, saldo=R$10
-2. Thread B lê cartão com `version=0`, saldo=R$10
-3. Thread A grava com `version=1` → sucesso
-4. Thread B tenta gravar com `version=0` → conflito → **retry** → relê `version=1`, saldo=R$0 → `SALDO_INSUFICIENTE`
+1. Thread A: `UPDATE ... WHERE balance >= 100` → afeta 1 row (balance=400) ✅
+2. Thread B: `UPDATE ... WHERE balance >= 100` → afeta 1 row (balance=300) ✅
+3. Thread C (com saldo=0): `UPDATE ... WHERE balance >= 100` → 0 rows → `SALDO_INSUFICIENTE` ❌
+
+O banco garante atomicidade de cada UPDATE individualmente — não há janela de tempo entre leitura e escrita.
 
 ---
 
@@ -314,11 +307,11 @@ Ao detectar um `ObjectOptimisticLockingFailureException`, o use case tenta novam
 
 | Aspecto                         | Implementação                                             |
 |---------------------------------|-----------------------------------------------------------|
-| Hash de senha                   | BCrypt com custo 12 + pepper via `PASSWORD_PEPPER`        |
+| Hash de senha                   | BCrypt com custo 12 + pepper via `PASSWORD_PEPPER`                |
 | Senha nunca logada              | Logs não incluem campos de senha                          |
 | Senha nunca retornada como hash | Resposta retorna a senha original informada (contrato)    |
 | Stack trace não exposto         | `server.error.include-stacktrace: never`                  |
-| Rate limiting                   | Bucket4j: 20 req/min por IP em `/transacoes`              |
+| Rate limiting                   | Bucket4j: configurável via `RATE_LIMIT_CAPACITY` (padrão 100/min por IP) |
 | Validação de entrada            | Bean Validation em todos os DTOs                          |
 | Valores monetários              | `BigDecimal` com `@DecimalMin` e `@Digits`                |
 | CSRF                            | Desabilitado (API stateless)                              |

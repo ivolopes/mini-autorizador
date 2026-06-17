@@ -41,6 +41,9 @@ app:
     ttl: ${IDEMPOTENCY_TTL:PT24H}
   security:
     password-pepper: ${PASSWORD_PEPPER:default-pepper-change-in-production}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    capacity: ${RATE_LIMIT_CAPACITY:100}
 
 logging:
   level:

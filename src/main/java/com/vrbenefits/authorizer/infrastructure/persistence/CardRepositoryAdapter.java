@@ -25,15 +25,6 @@ public class CardRepositoryAdapter implements CardRepository {
     }
 
     @Override
-    public Card saveAndFlush(Card card) {
-        var existing = jpaRepository.findByCardNumberWithLock(card.getCardNumber().value())
-                .orElseThrow(() -> new IllegalStateException("Card not found during save: " + card.getCardNumber()));
-        existing.setBalance(card.getBalance().value());
-        var saved = jpaRepository.saveAndFlush(existing);
-        return toDomain(saved);
-    }
-
-    @Override
     public Optional<Card> findByCardNumber(CardNumber cardNumber) {
         return jpaRepository.findByCardNumber(cardNumber.value()).map(this::toDomain);
     }
@@ -41,6 +32,12 @@ public class CardRepositoryAdapter implements CardRepository {
     @Override
     public boolean existsByCardNumber(CardNumber cardNumber) {
         return jpaRepository.existsByCardNumber(cardNumber.value());
+    }
+
+    @Override
+    public boolean deductBalance(CardNumber cardNumber, Money amount) {
+        int rows = jpaRepository.deductBalance(cardNumber.value(), amount.value());
+        return rows > 0;
     }
 
     private CardJpaEntity toEntity(Card card) {

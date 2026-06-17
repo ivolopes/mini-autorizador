@@ -7,6 +7,8 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -18,15 +20,21 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Component
+@ConditionalOnProperty(name = "app.rate-limit.enabled", havingValue = "true", matchIfMissing = true)
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
+    private final int capacity;
+
+    public RateLimitFilter(@Value("${app.rate-limit.capacity:100}") int capacity) {
+        this.capacity = capacity;
+    }
 
     private Bucket resolveBucket(String key) {
         return buckets.computeIfAbsent(key, k -> Bucket.builder()
                 .addLimit(Bandwidth.builder()
-                        .capacity(20)
-                        .refillGreedy(20, Duration.ofMinutes(1))
+                        .capacity(capacity)
+                        .refillGreedy(capacity, Duration.ofMinutes(1))
                         .build())
                 .build());
     }

@@ -3,7 +3,6 @@ package com.vrbenefits.authorizer.interfaces.rest;
 import com.vrbenefits.authorizer.application.exception.CardAlreadyExistsException;
 import com.vrbenefits.authorizer.application.exception.CardNotFoundException;
 import com.vrbenefits.authorizer.application.exception.TransactionDeniedException;
-import com.vrbenefits.authorizer.application.exception.TransactionProcessingException;
 import com.vrbenefits.authorizer.interfaces.rest.dto.CreateCardResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,13 +34,6 @@ public class GlobalExceptionHandler {
     public ResponseEntity<String> handleTransactionDenied(TransactionDeniedException ex) {
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
                 .body(ex.getReason().name());
-    }
-
-    @ExceptionHandler(TransactionProcessingException.class)
-    public ResponseEntity<Map<String, String>> handleTransactionProcessing(TransactionProcessingException ex) {
-        log.warn("Transaction could not be processed due to concurrency: {}", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(Map.of("error", ex.getMessage()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

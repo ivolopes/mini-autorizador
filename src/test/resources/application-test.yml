@@ -10,3 +10,5 @@ logging:
 app:
   security:
     password-pepper: test-pepper-for-integration-tests
+  rate-limit:
+    enabled: false
